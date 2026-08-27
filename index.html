@@ -1,0 +1,1357 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Электрички · Патчер</title>
+<style>
+  :root {
+    --canvas: #0F0D13;
+    --surface: #1D1B20;
+    --surface-2: #211F26;
+    --surface-3: #2B2930;
+    --text: #E6E1E5;
+    --text-2: rgba(230, 225, 229, 0.62);
+    --border: rgba(255, 255, 255, 0.10);
+    --accent: #D0BCFF;
+    --accent-deep: #6750A4;
+    --accent-soft: rgba(208, 188, 255, 0.12);
+    --on-accent: #381E72;
+    --green: #72BC8F;
+    --orange: #DE9255;
+    --radius: 20px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--canvas);
+    color: var(--text);
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 32px 24px 64px; }
+
+  /* ---------- header ---------- */
+  header { text-align: center; padding: 24px 0 32px; }
+  .logo {
+    width: 64px; height: 64px; margin: 0 auto 16px;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%);
+    border-radius: 22px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 32px;
+    box-shadow: 0 8px 24px rgba(103, 80, 164, 0.35);
+  }
+  h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+  .subtitle { color: var(--text-2); font-size: 15px; margin-top: 6px; }
+
+  /* ---------- steps ---------- */
+  .step-label {
+    font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--accent); margin: 32px 0 12px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .step-label::before {
+    content: attr(data-n);
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--accent-soft); color: var(--accent);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 12px;
+  }
+
+  /* ---------- drop zone ---------- */
+  .dropzone {
+    border: 1.5px dashed var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    padding: 36px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .2s, background .2s;
+  }
+  .dropzone:hover, .dropzone.dragover { border-color: var(--accent); background: var(--surface-2); }
+  .dropzone.has-file { border-style: solid; border-color: var(--accent-deep); }
+  .dz-icon { font-size: 36px; margin-bottom: 8px; }
+  .dz-title { font-size: 16px; font-weight: 600; }
+  .dz-hint { color: var(--text-2); font-size: 13px; margin-top: 4px; }
+  .dz-file {
+    display: none; margin-top: 14px; padding: 10px 16px;
+    background: var(--accent-soft); border-radius: 12px;
+    font-size: 14px; color: var(--accent); font-weight: 500;
+  }
+  .dropzone.has-file .dz-file { display: inline-block; }
+  input[type="file"] { display: none; }
+
+  /* ---------- patch cards ---------- */
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    display: flex; gap: 14px; align-items: flex-start;
+    transition: border-color .2s, background .2s;
+  }
+  .card.on { background: var(--surface-2); border-color: var(--accent-deep); }
+  .card .info { flex: 1; min-width: 0; }
+  .card h3 { font-size: 15px; font-weight: 600; }
+  .card p { font-size: 13px; color: var(--text-2); margin-top: 3px; }
+  .badge {
+    display: inline-block; font-size: 11px; font-weight: 600;
+    padding: 2px 8px; border-radius: 8px; margin-left: 6px; vertical-align: 1px;
+    background: rgba(222, 146, 85, 0.15); color: var(--orange);
+  }
+  .badge.stable { background: rgba(114, 188, 143, 0.15); color: var(--green); }
+
+  /* toggle switch */
+  .switch { position: relative; width: 48px; height: 28px; flex: none; margin-top: 2px; }
+  .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; cursor: pointer; z-index: 2; margin: 0; }
+  .track {
+    position: absolute; inset: 0; border-radius: 999px;
+    background: var(--surface-3); border: 1px solid var(--border);
+    transition: background .2s, border-color .2s;
+  }
+  .thumb {
+    position: absolute; top: 4px; left: 4px; width: 20px; height: 20px;
+    border-radius: 50%; background: var(--text-2);
+    transition: transform .2s, background .2s;
+  }
+  .switch input:checked ~ .track { background: var(--accent-deep); border-color: var(--accent-deep); }
+  .switch input:checked ~ .thumb { transform: translateX(20px); background: #fff; }
+  .switch input:focus-visible ~ .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* swatches */
+  .swatches { display: flex; gap: 10px; margin-top: 12px; }
+  .swatch {
+    width: 36px; height: 36px; border-radius: 50%; cursor: pointer;
+    border: 2px solid transparent; transition: transform .15s, border-color .15s;
+    display: flex; align-items: center; justify-content: center; flex: none;
+  }
+  .swatch:hover { transform: scale(1.08); }
+  .swatch.sel { border-color: #fff; }
+  .swatch.sel::after { content: "✓"; color: #fff; font-size: 14px; font-weight: 700; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+
+  /* ---------- actions ---------- */
+  .process-btn {
+    width: 100%; margin-top: 32px; padding: 18px;
+    font-size: 16px; font-weight: 700; font-family: inherit;
+    color: var(--on-accent);
+    background: linear-gradient(135deg, var(--accent) 0%, #B69CF8 100%);
+    border: none; border-radius: 18px; cursor: pointer;
+    transition: transform .15s, box-shadow .2s, opacity .2s;
+    box-shadow: 0 8px 24px rgba(103, 80, 164, 0.30);
+  }
+  .process-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 12px 32px rgba(103, 80, 164, 0.42); }
+  .process-btn:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+
+  .download-btn {
+    display: none; width: 100%; margin-top: 16px; padding: 18px;
+    font-size: 16px; font-weight: 700; font-family: inherit; text-align: center;
+    color: #fff; background: var(--accent-deep);
+    border: none; border-radius: 18px; cursor: pointer; text-decoration: none;
+  }
+  .download-btn.show { display: block; }
+
+  /* ---------- log ---------- */
+  .log {
+    margin-top: 24px; background: #0A090D;
+    border: 1px solid var(--border); border-radius: 14px;
+    padding: 14px 16px; min-height: 64px; max-height: 260px; overflow-y: auto;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 12.5px; line-height: 1.7; color: var(--text-2);
+    display: none;
+  }
+  .log.show { display: block; }
+  .log .ok { color: var(--green); }
+  .log .err { color: #E97366; }
+  .log .dim { color: rgba(230,225,229,0.4); }
+
+  footer {
+    margin-top: 40px; text-align: center;
+    color: var(--text-2); font-size: 12.5px; line-height: 1.8;
+  }
+  footer b { color: var(--text); font-weight: 600; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">🚆</div>
+    <h1>Патчер «Электрички»</h1>
+    <div class="subtitle">Material You-редизайн, AMOLED-тема и вырезание телеметрии — прямо в браузере</div>
+  </header>
+
+  <div class="step-label" data-n="1">Исходный APK</div>
+  <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Выбрать APK-файл">
+    <div class="dz-icon">📦</div>
+    <div class="dz-title">Перетащи APK сюда или нажми для выбора</div>
+    <div class="dz-file" id="dz-file"></div>
+    <input type="file" id="file-input" accept=".apk,application/vnd.android.package-archive">
+  </div>
+
+  <div class="step-label" data-n="2">Патчи по отдельности</div>
+  <div class="grid">
+    <div class="card on" id="card-accent">
+      <div class="info">
+        <h3>Акцент Material You <span class="badge stable">стабильно</span></h3>
+        <p>Фирменный жёлтый → акцентный цвет по всему UI: ресурсы, разметка и константы в коде</p>
+        <div class="swatches" id="swatches">
+          <div class="swatch sel" data-accent="purple" style="background:#6750A4" title="Фиолетовый M3"></div>
+          <div class="swatch" data-accent="teal" style="background:#00696B" title="Бирюзовый"></div>
+          <div class="swatch" data-accent="green" style="background:#3D6A24" title="Зелёный"></div>
+          <div class="swatch" data-accent="orange" style="background:#8B4A00" title="Оранжевый"></div>
+          <div class="swatch" data-accent="blue" style="background:#2A5EA7" title="Голубой"></div>
+        </div>
+      </div>
+      <label class="switch"><input type="checkbox" id="opt-accent" checked><span class="track"></span><span class="thumb"></span></label>
+    </div>
+
+    <div class="card on" id="card-dark">
+      <div class="info">
+        <h3>AMOLED тёмная тема <span class="badge stable">стабильно</span></h3>
+        <p>Чистый чёрный + шкала поверхностей Material 3 с фиолетовым подтоном вместо серого</p>
+      </div>
+      <label class="switch"><input type="checkbox" id="opt-dark" checked><span class="track"></span><span class="thumb"></span></label>
+    </div>
+
+    <div class="card on" id="card-corners">
+      <div class="info">
+        <h3>Скругления Material 3 <span class="badge stable">стабильно</span></h3>
+        <p>Радиусы углов ×1.6 (до 28dp) в вызовах RoundedCornerShape и ресурсах</p>
+      </div>
+      <label class="switch"><input type="checkbox" id="opt-corners" checked><span class="track"></span><span class="thumb"></span></label>
+    </div>
+
+    <div class="card on" id="card-telemetry">
+      <div class="info">
+        <h3>Вырезать телеметрию <span class="badge stable">стабильно</span></h3>
+        <p>Глушит отправку AppMetrica (46 методов) и убивает хосты метрики</p>
+      </div>
+      <label class="switch"><input type="checkbox" id="opt-telemetry" checked><span class="track"></span><span class="thumb"></span></label>
+    </div>
+
+    <div class="card on" id="card-ads">
+      <div class="info">
+        <h3>Вырезать рекламу <span class="badge stable">стабильно</span></h3>
+        <p>Отключает показ полноэкранной и нативной рекламы + рекламные хосты</p>
+      </div>
+      <label class="switch"><input type="checkbox" id="opt-ads" checked><span class="track"></span><span class="thumb"></span></label>
+    </div>
+
+    <div class="card on" id="card-passport">
+      <div class="info">
+        <h3>Фикс Яндекс.Паспорта <span class="badge stable">нужно</span></h3>
+        <p>Отключает проверку подписи — без неё переподписанное приложение виснет на сплэше</p>
+      </div>
+      <label class="switch"><input type="checkbox" id="opt-passport" checked><span class="track"></span><span class="thumb"></span></label>
+    </div>
+
+    <div class="card" id="card-back">
+      <div class="info">
+        <h3>Предиктивный жест «назад» <span class="badge">эксперимент</span></h3>
+        <p>Анимированный предпросмотр при свайпе назад (Android 13+)</p>
+      </div>
+      <label class="switch"><input type="checkbox" id="opt-back"><span class="track"></span><span class="thumb"></span></label>
+    </div>
+  </div>
+
+  <button class="process-btn" id="process" disabled>Загрузи APK, чтобы начать</button>
+  <a class="download-btn" id="download">⬇ Скачать пропатченный APK</a>
+
+  <div class="log" id="log"></div>
+
+  <footer>
+    <b>Всё происходит локально.</b> APK распаковывается, патчится и подписывается (APK Signature Scheme v2) в твоём браузере — файл никуда не отправляется.<br>
+    Мод для личного использования. Оригинальное приложение — © Яндекс.
+  </footer>
+</div>
+
+<script type="module">
+// APK patcher engine — client-side port of the proven Python pipeline.
+// Works in browsers and Node 18+ (WebCrypto + CompressionStream/DecompressionStream).
+
+// ============================ binary helpers ============================
+export const u8 = (n) => new Uint8Array(n);
+
+export function concat(...arrs) {
+  let len = 0;
+  for (const a of arrs) len += a.length;
+  const out = u8(len);
+  let o = 0;
+  for (const a of arrs) { out.set(a, o); o += a.length; }
+  return out;
+}
+
+export function u16le(v) { const b = u8(2); new DataView(b.buffer).setUint16(0, v & 0xffff, true); return b; }
+export function u32le(v) { const b = u8(4); new DataView(b.buffer).setUint32(0, v >>> 0, true); return b; }
+export function u64le(v) { const b = u8(8); new DataView(b.buffer).setBigUint64(0, BigInt(v), true); return b; }
+
+export function lp(b) { return concat(u32le(b.length), b); }
+export function lpSeq(items) {
+  let payload = u8(0);
+  for (const it of items) payload = concat(payload, lp(it));
+  return concat(u32le(payload.length), payload);
+}
+
+const te = new TextEncoder();
+const td = new TextDecoder('utf-8');
+export const encUtf8 = (s) => te.encode(s);
+export const decUtf8 = (b) => td.decode(b);
+
+// CRC32
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+export function crc32(data) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < data.length; i++) c = CRC_TABLE[(c ^ data[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+export function adler32(data) {
+  let a = 1, b = 0;
+  const MOD = 65521;
+  for (let i = 0; i < data.length; i++) {
+    a = (a + data[i]) % MOD;
+    b = (b + a) % MOD;
+  }
+  return ((b << 16) | a) >>> 0;
+}
+
+async function sha256(data) { return new Uint8Array(await crypto.subtle.digest('SHA-256', data)); }
+async function sha1(data) { return new Uint8Array(await crypto.subtle.digest('SHA-1', data)); }
+
+// streams compression (raw deflate)
+export async function deflateRaw(data) {
+  const cs = new CompressionStream('deflate-raw');
+  const w = new Blob([data]).stream().pipeThrough(cs);
+  return new Uint8Array(await new Response(w).arrayBuffer());
+}
+export async function inflateRaw(data) {
+  const ds = new DecompressionStream('deflate-raw');
+  const w = new Blob([data]).stream().pipeThrough(ds);
+  return new Uint8Array(await new Response(w).arrayBuffer());
+}
+
+// ============================ ZIP ============================
+export class ZipReader {
+  constructor(bytes) {
+    this.bytes = bytes;
+    this.dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    // find EOCD
+    let eocd = -1;
+    for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 22 - 65536); i--) {
+      if (this.dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('EOCD not found');
+    const count = this.dv.getUint16(eocd + 10, true);
+    let off = this.dv.getUint32(eocd + 16, true);
+    this.entries = [];
+    for (let i = 0; i < count; i++) {
+      if (this.dv.getUint32(off, true) !== 0x02014b50) throw new Error('bad CD entry');
+      const method = this.dv.getUint16(off + 10, true);
+      const crc = this.dv.getUint32(off + 16, true);
+      const csize = this.dv.getUint32(off + 20, true);
+      const usize = this.dv.getUint32(off + 24, true);
+      const nlen = this.dv.getUint16(off + 28, true);
+      const elen = this.dv.getUint16(off + 30, true);
+      const clen = this.dv.getUint16(off + 32, true);
+      const lho = this.dv.getUint32(off + 42, true);
+      const name = decUtf8(bytes.subarray(off + 46, off + 46 + nlen));
+      this.entries.push({ name, method, crc, csize, usize, lho });
+      off += 46 + nlen + elen + clen;
+    }
+  }
+  dataOf(e) {
+    // read local header to find data offset
+    const dv = this.dv;
+    if (dv.getUint32(e.lho, true) !== 0x04034b50) throw new Error('bad local header');
+    const nlen = dv.getUint16(e.lho + 26, true);
+    const elen = dv.getUint16(e.lho + 28, true);
+    const start = e.lho + 30 + nlen + elen;
+    return this.bytes.subarray(start, start + e.csize);
+  }
+  async read(name) {
+    const e = this.entries.find((x) => x.name === name);
+    if (!e) return null;
+    const raw = this.dataOf(e);
+    if (e.method === 0) return new Uint8Array(raw);
+    if (e.method === 8) return inflateRaw(raw);
+    throw new Error('unsupported method ' + e.method);
+  }
+}
+
+export async function buildZip(origBytes, files) {
+  // files: Map name -> Uint8Array (final contents). Order follows original CD.
+  const orig = new ZipReader(origBytes);
+  const order = orig.entries.map((e) => e.name).filter((n) => files.has(n));
+  for (const n of files.keys()) if (!order.includes(n)) order.push(n);
+  const origMethod = {};
+  for (const e of orig.entries) origMethod[e.name] = e.method;
+
+  const blobParts = [];
+  let blobLen = 0;
+  const cdRecords = [];
+  for (const name of order) {
+    const data = files.get(name);
+    let method = origMethod[name] ?? 8;
+    if (name.endsWith('.so')) method = 0; // mandatory with extractNativeLibs=false
+    const nb = encUtf8(name);
+    let cdata, extra;
+    if (method === 0) {
+      cdata = data;
+      const base = blobLen + 30 + nb.length;
+      let pad = (4096 - (base % 4096)) % 4096;
+      if (pad < 4) pad += 4096;
+      extra = concat(u16le(0xffff), u16le(pad - 4), u8(pad - 4));
+    } else {
+      cdata = await deflateRaw(data);
+      extra = u8(0);
+    }
+    const crc = crc32(data);
+    const lho = blobLen;
+    const lh = concat(
+      u32le(0x04034b50), u16le(20), u16le(0x0800), u16le(method), u16le(0), u16le(0),
+      u32le(crc), u32le(cdata.length), u32le(data.length), u16le(nb.length), u16le(extra.length));
+    blobParts.push(lh, nb, extra, cdata);
+    blobLen += lh.length + nb.length + extra.length + cdata.length;
+    cdRecords.push({ nb, method, crc, csize: cdata.length, usize: data.length, lho, extra });
+  }
+  const cdOff = blobLen;
+  const cdParts = [];
+  let cdLen = 0;
+  for (const r of cdRecords) {
+    const rec = concat(
+      u32le(0x02014b50), u16le(20), u16le(20), u16le(0x0800), u16le(r.method), u16le(0), u16le(0),
+      u32le(r.crc), u32le(r.csize), u32le(r.usize), u16le(r.nb.length), u16le(r.extra.length),
+      u16le(0), u16le(0), u16le(0), u32le(0), u32le(r.lho));
+    cdParts.push(rec, r.nb, r.extra);
+    cdLen += rec.length + r.nb.length + r.extra.length;
+  }
+  const eocd = concat(
+    u32le(0x06054b50), u16le(0), u16le(0), u16le(cdRecords.length), u16le(cdRecords.length),
+    u32le(cdLen), u32le(cdOff), u16le(0));
+  return { blobParts, cdParts, eocd, cdOff, cdLen };
+}
+
+// ============================ AXML ============================
+class StringPool {
+  constructor(data, off) {
+    const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    const type = dv.getUint16(off, true);
+    if (type !== 0x0001) throw new Error('not a string pool');
+    const hsize = dv.getUint16(off + 2, true);
+    const size = dv.getUint32(off + 4, true);
+    const scount = dv.getUint32(off + 8, true);
+    const flags = dv.getUint32(off + 16, true);
+    const stringsStart = dv.getUint32(off + 20, true);
+    this.utf8 = !!(flags & 0x100);
+    this.strings = [];
+    const base = off + stringsStart;
+    for (let i = 0; i < scount; i++) {
+      let pos = base + dv.getUint32(off + hsize + i * 4, true);
+      let s;
+      if (this.utf8) {
+        // u16 len (8-bit extended), then byte len (8-bit extended)
+        let b = data[pos++];
+        if (b & 0x80) pos++;
+        let blen = data[pos++];
+        if (blen & 0x80) blen = ((blen & 0x7f) << 8) | data[pos++];
+        s = decUtf8(data.subarray(pos, pos + blen));
+      } else {
+        let slen = dv.getUint16(pos, true); pos += 2;
+        if (slen & 0x8000) { slen = ((slen & 0x7fff) << 16) | dv.getUint16(pos, true); pos += 2; }
+        const words = new Uint16Array(slen);
+        for (let k = 0; k < slen; k++) words[k] = dv.getUint16(pos + k * 2, true);
+        s = String.fromCharCode(...words);
+      }
+      this.strings.push(s);
+    }
+    this.end = off + size;
+  }
+  get(i) { return i === 0xffffffff || i >= this.strings.length ? null : this.strings[i]; }
+}
+
+export class AXML {
+  constructor(data) {
+    this.data = data;
+    const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    this.dv = dv;
+    if (dv.getUint16(0, true) !== 0x0003) throw new Error('not axml');
+    const hsize = dv.getUint16(2, true);
+    const fsize = dv.getUint32(4, true);
+    let off = hsize;
+    this.pool = new StringPool(data, off);
+    off = this.pool.end;
+    // optional resource map
+    if (dv.getUint16(off, true) === 0x0180) off += dv.getUint32(off + 4, true);
+    this.chunks = [];
+    while (off < fsize) {
+      const type = dv.getUint16(off, true);
+      const size = dv.getUint32(off + 4, true);
+      if (type === 0x0102) {
+        const name = dv.getUint32(off + 20, true);
+        const astart = dv.getUint16(off + 24, true);
+        const asize = dv.getUint16(off + 26, true);
+        const acount = dv.getUint16(off + 28, true);
+        const attrs = [];
+        const abase = off + 16 + astart;
+        for (let i = 0; i < acount; i++) {
+          const aoff = abase + i * asize;
+          attrs.push({
+            aoff,
+            name: this.pool.get(dv.getUint32(aoff + 4, true)),
+            type: data[aoff + 15],
+            valueOff: aoff + 16,
+            value: dv.getUint32(aoff + 16, true),
+          });
+        }
+        this.chunks.push({ kind: 'start', off, size, tag: this.pool.get(name), attrs });
+      } else if (type === 0x0103) {
+        this.chunks.push({ kind: 'end', off, size, tag: this.pool.get(dv.getUint32(off + 20, true)) });
+      } else if (type === 0x0100 || type === 0x0101) {
+        this.chunks.push({ kind: 'ns', off, size });
+      }
+      off += size;
+    }
+  }
+}
+
+// ============================ colors ============================
+export function rgbToHls(r, g, b) {
+  const maxc = Math.max(r, g, b), minc = Math.min(r, g, b);
+  const l = (minc + maxc) / 2;
+  if (minc === maxc) return [0, l, 0];
+  let h, s;
+  s = l <= 0.5 ? (maxc - minc) / (maxc + minc) : (maxc - minc) / (2 - maxc - minc);
+  const rc = (maxc - r) / (maxc - minc), gc = (maxc - g) / (maxc - minc), bc = (maxc - b) / (maxc - minc);
+  if (r === maxc) h = bc - gc; else if (g === maxc) h = 2 + rc - bc; else h = 4 + gc - rc;
+  h = (((h / 6) % 1) + 1) % 1;
+  return [h, l, s];
+}
+export function hlsToRgb(h, l, s) {
+  if (s === 0) return [l, l, l];
+  const m2 = l <= 0.5 ? l * (1 + s) : l + s - l * s;
+  const m1 = 2 * l - m2;
+  const v = (hue) => {
+    hue = ((hue % 1) + 1) % 1;
+    if (hue * 6 < 1) return m1 + (m2 - m1) * hue * 6;
+    if (hue * 2 < 1) return m2;
+    if (hue * 3 < 2) return m1 + (m2 - m1) * (2 / 3 - hue) * 6;
+    return m1;
+  };
+  return [v(h + 1 / 3), v(h), v(h - 1 / 3)];
+}
+
+export const ACCENTS = {
+  purple: { hue: 0.73, name: 'Фиолетовый M3' },
+  teal: { hue: 0.50, name: 'Бирюзовый' },
+  green: { hue: 0.36, name: 'Зелёный' },
+  orange: { hue: 0.055, name: 'Оранжевый' },
+  blue: { hue: 0.60, name: 'Голубой' },
+};
+
+export function isBrandYellow(h, s) { return s > 0.45 && h >= 0.095 && h <= 0.18; }
+
+export function toAccent(argb, hue) {
+  const a = (argb >>> 24) & 0xff, r = (argb >>> 16) & 0xff, g = (argb >>> 8) & 0xff, b = argb & 0xff;
+  const [h, l, s] = rgbToHls(r / 255, g / 255, b / 255);
+  if (!isBrandYellow(h, s)) return null;
+  const nh = hue + (h - 0.13) * 0.4;
+  const ns = Math.min(s * 0.55, 0.6);
+  const [nr, ng, nb] = hlsToRgb(((nh % 1) + 1) % 1, l, ns);
+  return ((a << 24) | (Math.round(nr * 255) << 16) | (Math.round(ng * 255) << 8) | Math.round(nb * 255)) >>> 0;
+}
+
+// M3 dark surface banding (AMOLED). Returns new color or null.
+const DARK_SKIP_NAMES = new Set(['onboarding_screen_background', 'm3_ref_palette_secondary20', 'm3_ref_palette_tertiary40']);
+export function toM3Dark(argb) {
+  const a = (argb >>> 24) & 0xff;
+  if (a < 0xc0) return null;
+  const r = (argb >>> 16) & 0xff, g = (argb >>> 8) & 0xff, b = argb & 0xff;
+  const [h, l, s] = rgbToHls(r / 255, g / 255, b / 255);
+  if (s >= 0.25 || l >= 0.42) return null;
+  let t;
+  if (l < 0.10) t = 0x000000;
+  else if (l < 0.135) t = 0x0F0D13;
+  else if (l < 0.16) t = 0x141218;
+  else if (l < 0.18) t = 0x1D1B20;
+  else if (l < 0.24) t = 0x211F26;
+  else if (l < 0.32) t = 0x2B2930;
+  else t = 0x36343B;
+  return ((a << 24) | t) >>> 0;
+}
+
+// ============================ ARSC ============================
+export function patchArsc(data, opts, log) {
+  const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  let colors = 0, dimens = 0;
+  const rsize = dv.getUint32(4, true);
+  let off = dv.getUint16(2, true);
+  const DIM_TARGETS = {
+    base_corner_radius: 2.0, background_card_view_card_corner_radius: 5 / 3,
+    dep_station_radius: 2.0, div_indicator_corner_radius: 2.0,
+    cardview_default_radius: 6.0, design_snackbar_background_corner_radius: 6.0,
+  };
+  const MULTS = [1.0, 1 / 128, 1 / 32768, 1 / 2097152];
+  while (off < rsize) {
+    const ptype = dv.getUint16(off, true);
+    const phsize = dv.getUint16(off + 2, true);
+    const psize = dv.getUint32(off + 4, true);
+    if (ptype !== 0x0200) { off += psize; continue; }
+    const typeStringsOff = dv.getUint32(off + 268, true);
+    const keyStringsOff = dv.getUint32(off + 276, true);
+    const typePool = new StringPool(data, off + typeStringsOff);
+    const keyPool = new StringPool(data, off + keyStringsOff);
+    let sub = off + phsize;
+    while (sub < off + psize) {
+      const ctype = dv.getUint16(sub, true);
+      const chsize = dv.getUint16(sub + 2, true);
+      const csize = dv.getUint32(sub + 4, true);
+      if (ctype === 0x0201) {
+        const tid = data[sub + 8];
+        const tname = typePool.get(tid - 1);
+        const entryCount = dv.getUint32(sub + 12, true);
+        const entriesStart = dv.getUint32(sub + 16, true);
+        const offsBase = sub + chsize;
+        for (let e = 0; e < entryCount; e++) {
+          const eoffRel = dv.getUint32(offsBase + e * 4, true);
+          if (eoffRel === 0xffffffff) continue;
+          const eoff = sub + entriesStart + eoffRel;
+          const eflags = dv.getUint16(eoff + 2, true);
+          const ekey = dv.getUint32(eoff + 4, true);
+          const kname = keyPool.get(ekey) || '';
+          if (eflags & 1) {
+            const count = dv.getUint32(eoff + 12, true);
+            const moff = eoff + 16;
+            for (let m = 0; m < count; m++) {
+              const voff = moff + m * 12 + 4;
+              const dtype = data[voff + 3];
+              if (dtype >= 0x1c && dtype <= 0x1f) {
+                const old = dv.getUint32(voff + 4, true);
+                let nv = null;
+                if (opts.accent && !DARK_SKIP_NAMES.has(kname)) nv = toAccent(old, opts.accent.hue);
+                if (nv === null && opts.darkAmoled && !DARK_SKIP_NAMES.has(kname)) nv = toM3Dark(old);
+                if (nv !== null && nv !== old) { dv.setUint32(voff + 4, nv, true); colors++; }
+              }
+            }
+          } else {
+            const voff = eoff + 8;
+            const dtype = data[voff + 3];
+            const vdata = dv.getUint32(voff + 4, true);
+            if (dtype >= 0x1c && dtype <= 0x1f) {
+              let nv = null;
+              if (opts.accent && !DARK_SKIP_NAMES.has(kname)) nv = toAccent(vdata, opts.accent.hue);
+              if (nv === null && opts.darkAmoled && !DARK_SKIP_NAMES.has(kname)) nv = toM3Dark(vdata);
+              if (nv !== null && nv !== vdata) { dv.setUint32(voff + 4, nv, true); colors++; }
+            } else if (dtype === 0x05 && opts.corners && DIM_TARGETS[kname]) {
+              const radix = (vdata >>> 4) & 3, unit = vdata & 0xf;
+              let mantissa = (vdata >>> 8) & 0xffffff;
+              if (mantissa & 0x800000) mantissa -= 0x1000000;
+              const val = mantissa * MULTS[radix];
+              const newval = Math.min(val * DIM_TARGETS[kname], 28.0);
+              const nmant = Math.round(newval / MULTS[radix]) & 0xffffff;
+              dv.setUint32(voff + 4, ((nmant << 8) | (radix << 4) | unit) >>> 0, true);
+              dimens++;
+            }
+          }
+        }
+      }
+      sub += csize;
+    }
+    off += psize;
+  }
+  log && log(`resources.arsc: перекрашено ${colors} цветов, радиусов dimen: ${dimens}`);
+}
+
+// patch colors inside a binary XML resource (res/*.xml)
+export function patchXmlColors(data, opts) {
+  let axml;
+  try { axml = new AXML(data); } catch { return 0; }
+  const dv = axml.dv;
+  let n = 0;
+  for (const ch of axml.chunks) {
+    if (ch.kind !== 'start') continue;
+    for (const a of ch.attrs) {
+      if (a.type >= 0x1c && a.type <= 0x1f) {
+        const old = a.value;
+        let nv = null;
+        if (opts.accent) nv = toAccent(old, opts.accent.hue);
+        if (nv === null && opts.darkAmoled) nv = toM3Dark(old);
+        if (nv !== null && nv !== old) { dv.setUint32(a.valueOff, nv, true); n++; }
+      }
+    }
+  }
+  return n;
+}
+
+// flip enableOnBackInvokedCallback=false -> true in the manifest
+export function patchPredictiveBack(manifest) {
+  const axml = new AXML(manifest);
+  let n = 0;
+  for (const ch of axml.chunks) {
+    if (ch.kind !== 'start') continue;
+    if (!['activity', 'activity-alias', 'application'].includes(ch.tag)) continue;
+    for (const a of ch.attrs) {
+      if (a.name === 'enableOnBackInvokedCallback' && a.value === 0) {
+        manifest[a.aoff + 15] = 0x12;
+        axml.dv.setUint32(a.valueOff, 0xffffffff, true);
+        n++;
+      }
+    }
+  }
+  return n;
+}
+
+// ============================ DEX ============================
+function readUleb(data, off) {
+  let result = 0, shift = 0;
+  for (;;) {
+    const b = data[off++];
+    result |= (b & 0x7f) << shift;
+    if (!(b & 0x80)) break;
+    shift += 7;
+  }
+  return [result >>> 0, off];
+}
+
+export class DexFile {
+  constructor(data) {
+    this.data = data;
+    const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    this.dv = dv;
+    if (data[0] !== 0x64 || data[1] !== 0x65 || data[2] !== 0x78) throw new Error('not dex');
+    this.stringIdsSize = dv.getUint32(56, true); this.stringIdsOff = dv.getUint32(60, true);
+    this.typeIdsSize = dv.getUint32(64, true); this.typeIdsOff = dv.getUint32(68, true);
+    this.protoIdsSize = dv.getUint32(72, true); this.protoIdsOff = dv.getUint32(76, true);
+    this.fieldIdsSize = dv.getUint32(80, true); this.fieldIdsOff = dv.getUint32(84, true);
+    this.methodIdsSize = dv.getUint32(88, true); this.methodIdsOff = dv.getUint32(92, true);
+    this.classDefsSize = dv.getUint32(96, true); this.classDefsOff = dv.getUint32(100, true);
+    this.strings = [];
+    for (let i = 0; i < this.stringIdsSize; i++) {
+      const soff = dv.getUint32(this.stringIdsOff + i * 4, true);
+      let [, p] = readUleb(data, soff);
+      let end = p;
+      while (data[end] !== 0) end++;
+      this.strings.push(decUtf8(data.subarray(p, end)));
+    }
+    this.types = [];
+    for (let i = 0; i < this.typeIdsSize; i++)
+      this.types.push(this.strings[dv.getUint32(this.typeIdsOff + i * 4, true)]);
+    this.methods = [];
+    for (let i = 0; i < this.methodIdsSize; i++) {
+      const c = dv.getUint16(this.methodIdsOff + i * 8, true);
+      const p = dv.getUint16(this.methodIdsOff + i * 8 + 2, true);
+      const n = dv.getUint32(this.methodIdsOff + i * 8 + 4, true);
+      this.methods.push([c, p, n]);
+    }
+  }
+  protoReturnType(pidx) {
+    const ret = this.dv.getUint32(this.protoIdsOff + pidx * 12 + 4, true);
+    return this.types[ret];
+  }
+  *iterMethods() {
+    for (let ci = 0; ci < this.classDefsSize; ci++) {
+      const base = this.classDefsOff + ci * 32;
+      const desc = this.types[this.dv.getUint32(base, true)];
+      const cdata = this.dv.getUint32(base + 24, true);
+      if (!cdata) continue;
+      let off = cdata;
+      let sf, inf, dm, vm;
+      [sf, off] = readUleb(this.data, off);
+      [inf, off] = readUleb(this.data, off);
+      [dm, off] = readUleb(this.data, off);
+      [vm, off] = readUleb(this.data, off);
+      for (let i = 0; i < sf + inf; i++) { [, off] = readUleb(this.data, off); [, off] = readUleb(this.data, off); }
+      for (const count of [dm, vm]) {
+        let midx = 0;
+        for (let i = 0; i < count; i++) {
+          let diff, afl, coff;
+          [diff, off] = readUleb(this.data, off); midx += diff;
+          [afl, off] = readUleb(this.data, off);
+          [coff, off] = readUleb(this.data, off);
+          const [c2, p, n] = this.methods[midx];
+          yield { desc, name: this.strings[n], proto: p, codeOff: coff, midx };
+        }
+      }
+    }
+  }
+  noopVoid(codeOff) {
+    const insnsSize = this.dv.getUint32(codeOff + 12, true);
+    this.dv.setUint16(codeOff + 16, 0x000e, true); // return-void
+    for (let i = 1; i < insnsSize; i++) this.dv.setUint16(codeOff + 16 + i * 2, 0x0000, true);
+  }
+  returnTrue(codeOff) {
+    const insnsSize = this.dv.getUint32(codeOff + 12, true);
+    this.dv.setUint16(codeOff + 16, 0x1012, true); // const/4 v0, #1
+    this.dv.setUint16(codeOff + 18, 0x000f, true); // return v0
+    for (let i = 2; i < insnsSize; i++) this.dv.setUint16(codeOff + 16 + i * 2, 0x0000, true);
+  }
+  async fixChecksums() {
+    const sig = await sha1(this.data.subarray(32));
+    this.data.set(sig, 12);
+    this.dv.setUint32(8, adler32(this.data.subarray(12)), true);
+  }
+}
+
+// telemetry facade classes / methods (data-plane only — init untouched)
+const TELEMETRY_CLASSES = new Set([
+  'Lio/appmetrica/analytics/AppMetrica;',
+  'Lio/appmetrica/analytics/AppMetricaYandex;',
+  'Lio/appmetrica/analytics/AppMetricaLibraryAdapter;',
+  'Lcom/yandex/metrica/YandexMetrica;',
+  'Lcom/yandex/metrica/YandexMetricaInternal;',
+]);
+const TELEMETRY_METHODS = new Set([
+  'reportEvent', 'reportError', 'reportAppOpen', 'reportReferralUrl', 'reportRevenue',
+  'reportAdRevenue', 'reportECommerce', 'resumeSession', 'pauseSession', 'sendEventsBuffer',
+  'setUserProfileID', 'reportCustomEvent', 'setLocation', 'setLocationTracking',
+  'setAdvIdentifiersTracking', 'reportAnr', 'reportUnhandledException', 'reportUserProfile',
+  'setDataSendingEnabled', 'setStatisticsSending',
+  'reportDiagnosticEvent', 'reportDiagnosticStatboxEvent', 'reportRtmError', 'reportRtmEvent',
+  'reportRtmException', 'reportStatboxEvent', 'reportUserInfoEvent', 'setUserInfo',
+  'putAppEnvironmentValue', 'putErrorEnvironmentValue', 'clearAppEnvironment',
+  'registerAnrListener', 'enableAnrMonitoring',
+]);
+
+export function patchTelemetry(dex) {
+  let n = 0;
+  for (const m of dex.iterMethods()) {
+    if (!TELEMETRY_CLASSES.has(m.desc)) continue;
+    if (!TELEMETRY_METHODS.has(m.name) || !m.codeOff) continue;
+    if (dex.protoReturnType(m.proto) !== 'V') continue;
+    dex.noopVoid(m.codeOff); n++;
+  }
+  return n;
+}
+
+export function patchAds(dex) {
+  let n = 0;
+  const LISTENERS = ['NativeAdLoader$createNativeAdLoadListener', 'AdfoxInterstitialAdLoader$interstitialAdLoadListener', 'AppOpenAdLoader$appOpenAdLoadListener'];
+  for (const m of dex.iterMethods()) {
+    if (!m.codeOff) continue;
+    let want = false;
+    if (m.desc.endsWith('/MainActivity;') && (m.name === 'S0' || m.name === 'V0')) want = true;
+    if (LISTENERS.some((x) => m.desc.includes(x)) && m.name === 'onAdLoaded') want = true;
+    if (!want) continue;
+    if (dex.protoReturnType(m.proto) !== 'V') continue;
+    dex.noopVoid(m.codeOff); n++;
+  }
+  return n;
+}
+
+export function patchPassport(dex) {
+  let n = 0;
+  for (const m of dex.iterMethods()) {
+    if (m.desc !== 'Lcom/yandex/passport/internal/entities/SignatureInfo;') continue;
+    if (m.name !== 'k' && m.name !== 'l') continue;
+    if (!m.codeOff || dex.protoReturnType(m.proto) !== 'Z') continue;
+    dex.returnTrue(m.codeOff); n++;
+  }
+  return n;
+}
+
+// color constants inside code (const 0x14/0x17 u32 imm, const-wide 0x18 with hi==0)
+export function patchDexColors(dex, opts) {
+  let n = 0;
+  const data = dex.data;
+  const patchAt = (off, isWideLo) => {
+    const old = dex.dv.getUint32(off, true);
+    const alpha = (old >>> 24) & 0xff;
+    let nv = null;
+    if (opts.accent && alpha === 0xff) nv = toAccent(old, opts.accent.hue);
+    if (nv === null && opts.darkAmoled) nv = toM3Dark(old);
+    if (nv !== null && nv !== old) { dex.dv.setUint32(off, nv, true); n++; }
+  };
+  for (const m of dex.iterMethods()) {
+    if (!m.codeOff) continue;
+    const isz = dex.dv.getUint32(m.codeOff + 12, true);
+    const io = m.codeOff + 16;
+    let i = 0;
+    while (i < isz * 2) {
+      const op = data[io + i];
+      if ((op === 0x14 || op === 0x17) && i + 6 <= isz * 2) {
+        patchAt(io + i + 2);
+        i += 6;
+      } else if (op === 0x18 && i + 10 <= isz * 2) {
+        if (dex.dv.getUint32(io + i + 6, true) === 0) patchAt(io + i + 2);
+        i += 10;
+      } else if (op === 0x13 || op === 0x15 || op === 0x16 || op === 0x19) i += 4;
+      else if ((op >= 0x6e && op <= 0x72) || (op >= 0x74 && op <= 0x78)) i += 6;
+      else i += 2;
+    }
+  }
+  return n;
+}
+
+// kill telemetry/ad hosts in DEX strings (same-length TLD swap, safe rules)
+const TLD_FIX = { '.net': '.nwt', '.com': '.c0m', '.ru': '.rj', '.io': '.ih', '.org': '.orq' };
+const HOST_KEYS = ['metrica', 'appmetrica', 'webvisor', 'startup.mobile', 'adsdk', 'adfox',
+  'mobileads', 'ads.yandex', 'an.yandex', 'yandexadexchange', 'advertising', 'beacon'];
+const HOST_TOKEN = /^(?:https?:\/\/)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:net|ru|com|org|io))(?::\d+)?([/]|$|,)/;
+const BARE_LIST = /^[a-z0-9.,-]+$/;
+
+export function patchHosts(dex) {
+  let n = 0;
+  for (let i = 0; i < dex.stringIdsSize; i++) {
+    const s = dex.strings[i];
+    if (s.length < 10 || s.length > 150) continue;
+    if (!HOST_KEYS.some((k) => s.includes(k))) continue;
+    if (/[^\x00-\x7f]/.test(s)) continue;
+    if (s.includes('/docs')) continue;
+    const spans = [];
+    if (s.startsWith('http://') || s.startsWith('https://')) {
+      const rest = s.split('://')[1];
+      const m = /^([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:net|ru|com|org|io))(?::\d+)?(\/|$)/.exec(rest);
+      if (m && HOST_KEYS.some((k) => m[1].includes(k))) {
+        const start = s.length - rest.length;
+        spans.push([start, start + m[1].length]);
+      }
+    } else if (s.includes(',') && BARE_LIST.test(s)) {
+      const parts = s.split(',');
+      if (parts.every((q) => /^[a-z0-9-]+(\.[a-z0-9-]+)*\.(net|ru|com|org|io)$/.test(q))) {
+        let off = 0;
+        for (const q of parts) {
+          if (HOST_KEYS.some((k) => q.includes(k))) spans.push([off, off + q.length]);
+          off += q.length + 1;
+        }
+      }
+    }
+    if (!spans.length) continue;
+    const soff = dex.dv.getUint32(dex.stringIdsOff + i * 4, true);
+    let [, p] = readUleb(dex.data, soff);
+    for (const [hs, he] of spans) {
+      const host = s.slice(hs, he);
+      for (const [tld, rep] of Object.entries(TLD_FIX)) {
+        if (host.endsWith(tld)) {
+          const abs = p + he - tld.length;
+          if (decUtf8(dex.data.subarray(abs, abs + tld.length)) === tld) {
+            dex.data.set(encUtf8(rep), abs);
+            n++;
+          }
+          break;
+        }
+      }
+    }
+  }
+  return n;
+}
+
+// ---- corner radius scaling: full decode + const tracking ----
+const SZ = (() => {
+  const t = new Array(256).fill(null);
+  for (const op of [0x00, 0x01, 0x02, 0x07, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x1d, 0x1e, 0x21, 0x27, 0x28]) t[op] = 2;
+  for (let op = 0x7b; op < 0x90; op++) t[op] = 2;
+  for (let op = 0xb0; op < 0xd0; op++) t[op] = 2;
+  for (const op of [0x03, 0x08, 0x13, 0x15, 0x16, 0x19, 0x1a, 0x1c, 0x1f, 0x20, 0x22, 0x23, 0x29, 0xfe, 0xff]) t[op] = 4;
+  for (let op = 0x2d; op < 0x32; op++) t[op] = 4;
+  for (let op = 0x32; op < 0x3e; op++) t[op] = 4;
+  for (let op = 0x44; op < 0x52; op++) t[op] = 4;
+  for (let op = 0x52; op < 0x60; op++) t[op] = 4;
+  for (let op = 0x60; op < 0x6e; op++) t[op] = 4;
+  for (let op = 0x90; op < 0xb0; op++) t[op] = 4;
+  for (let op = 0xd0; op < 0xe3; op++) t[op] = 4;
+  for (const op of [0x04, 0x09, 0x14, 0x17, 0x1b, 0x24, 0x25, 0x26, 0x2a, 0x2b, 0x2c, 0xfc, 0xfd]) t[op] = 6;
+  for (let op = 0x6e; op < 0x73; op++) t[op] = 6;
+  for (let op = 0x74; op < 0x79; op++) t[op] = 6;
+  for (const op of [0x05, 0xfa, 0xfb]) t[op] = 8;
+  t[0x18] = 10; t[0x06] = 6;
+  return t;
+})();
+
+function decodeInsns(insns) {
+  const out = [];
+  let pos = 0;
+  const n = insns.length;
+  const dv = new DataView(insns.buffer, insns.byteOffset, insns.byteLength);
+  while (pos < n) {
+    const op = insns[pos];
+    if (op === 0x00 && insns[pos + 1] !== 0) {
+      const ident = dv.getUint16(pos, true);
+      let total;
+      if (ident === 0x0100) { const sz = dv.getUint16(pos + 2, true); total = 8 + sz * 8; }
+      else if (ident === 0x0200) { const sz = dv.getUint16(pos + 2, true); total = 4 + sz * 8; }
+      else if (ident === 0x0300) {
+        const w = dv.getUint16(pos + 2, true), cnt = dv.getUint32(pos + 4, true);
+        total = 8 + cnt * w;
+        if (total % 2) total++;
+      } else return null;
+      out.push([pos, 0x00, total]); pos += total; continue;
+    }
+    const size = SZ[op];
+    if (size === null || pos + size > n) return null;
+    out.push([pos, op, size]); pos += size;
+  }
+  return out;
+}
+
+export function patchCorners(dex) {
+  const rcs = new Set();
+  const dpct = new Set();
+  dex.methods.forEach(([c, p, n], i) => {
+    if (dex.types[c].includes('RoundedCornerShapeKt') && dex.strings[n].startsWith('RoundedCornerShape-')) rcs.add(i);
+    if (dex.types[c].includes('compose/ui/unit/Dp')) dpct.add(i);
+  });
+  if (!rcs.size) return 0;
+  let scaled = 0;
+  const data = dex.data;
+  for (const m of dex.iterMethods()) {
+    if (!m.codeOff) continue;
+    const isz = dex.dv.getUint32(m.codeOff + 12, true);
+    const io = m.codeOff + 16;
+    const insns = data.subarray(io, io + isz * 2);
+    const dec = decodeInsns(insns);
+    if (!dec) continue;
+    const lastc = new Map();
+    let lastInvokeStatic = null;
+    const dvl = new DataView(insns.buffer, insns.byteOffset, insns.byteLength);
+    for (const [pos, op, size] of dec) {
+      if (op === 0x12 || op === 0x13 || op === 0x14 || op === 0x15) {
+        lastc.set(insns[pos + 1], [pos, op]);
+        lastInvokeStatic = null;
+      } else if (op === 0x82) { // int-to-float: transfer src->dest
+        const dst = insns[pos + 1] & 0x0f, src = (insns[pos + 1] >> 4) & 0x0f;
+        if (lastc.has(src)) lastc.set(dst, lastc.get(src)); else lastc.delete(dst);
+        lastInvokeStatic = null;
+      } else if (op === 0x0a || op === 0x0b) { // move-result
+        const dst = insns[pos + 1];
+        if (lastInvokeStatic && dpct.has(lastInvokeStatic[0])) {
+          const src = lastInvokeStatic[1];
+          if (src !== null && lastc.has(src)) lastc.set(dst, lastc.get(src)); else lastc.delete(dst);
+        } else lastc.delete(dst);
+        lastInvokeStatic = null;
+      } else if (op === 0x0c) { lastc.delete(insns[pos + 1]); lastInvokeStatic = null; }
+      else if (op === 0x01 || op === 0x02 || op === 0x04 || op === 0x07) { // move
+        const dst = insns[pos + 1] & 0x0f, src = (insns[pos + 1] >> 4) & 0x0f;
+        if (lastc.has(src)) lastc.set(dst, lastc.get(src)); else lastc.delete(dst);
+        lastInvokeStatic = null;
+      } else if (op === 0x71 || op === 0x72) { // invoke-static
+        const mi = dvl.getUint16(pos + 2, true);
+        const nargs = insns[pos + 1] >> 4;
+        const rn = dvl.getUint16(pos + 4, true);
+        const regs = [rn & 0xf, (rn >> 4) & 0xf, (rn >> 8) & 0xf, (rn >> 12) & 0xf, insns[pos + 1] & 0xf].slice(0, nargs);
+        lastInvokeStatic = [mi, regs.length ? regs[0] : null];
+        if (rcs.has(mi) && nargs === 1 && regs.length) {
+          const ent = lastc.get(regs[0]);
+          if (ent) {
+            const [cpos, cop] = ent;
+            if (cop === 0x13) {
+              const val = dvl.getInt16(cpos + 2, true);
+              if (val >= 2 && val <= 40) {
+                const nv = Math.min(Math.round(val * 1.6), 28);
+                if (nv !== val) { dex.dv.setInt16(io + cpos + 2, nv, true); scaled++; }
+              }
+            } else if (cop === 0x14) {
+              const bits = dvl.getUint32(cpos + 2, true);
+              const f = dvl.getFloat32(cpos + 2, true);
+              if (f >= 2 && f <= 40) {
+                const nf = Math.min(Math.round(f * 1.6), 28);
+                dex.dv.setFloat32(io + cpos + 2, nf, true); scaled++;
+              }
+            } else if (cop === 0x15) {
+              const hbits = dvl.getUint16(cpos + 2, true);
+              const fbuf = u8(4); const fdv = new DataView(fbuf.buffer);
+              fdv.setUint32(0, hbits << 16, true);
+              const f = fdv.getFloat32(0, true);
+              if (f >= 2 && f <= 40) {
+                const nf = Math.min(Math.round(f * 1.6), 28);
+                fdv.setFloat32(0, nf, true);
+                const nbits = fdv.getUint32(0, true);
+                if ((nbits & 0xffff) === 0) { dex.dv.setUint16(io + cpos + 2, nbits >>> 16, true); scaled++; }
+              }
+            } else if (cop === 0x12) {
+              let lit = (insns[cpos + 1] >> 4) & 0x0f;
+              if (lit >= 8) lit -= 16;
+              if (lit >= 2 && lit <= 7) {
+                const nv = Math.min(Math.round(lit * 1.6), 7);
+                if (nv !== lit) { data[io + cpos + 1] = (insns[cpos + 1] & 0x0f) | (nv << 4); scaled++; }
+              }
+            }
+          }
+        }
+      } else if (op >= 0x74 && op <= 0x78) {
+        const mi = dvl.getUint16(pos + 2, true);
+        lastInvokeStatic = [mi, dvl.getUint16(pos + 4, true)];
+      } else if ((op >= 0x1a && op <= 0x1c) || (op >= 0x16 && op <= 0x19) || (op >= 0x21 && op <= 0x23) ||
+                 (op >= 0x52 && op <= 0x5f) || (op >= 0x60 && op <= 0x6d) || (op >= 0x2d && op <= 0x31) ||
+                 (op >= 0x7b && op <= 0x8f) || (op >= 0x90 && op <= 0xaf) || (op >= 0xb0 && op <= 0xcf) ||
+                 (op >= 0xd0 && op <= 0xe2)) {
+        lastc.delete(insns[pos + 1] & 0xff);
+        lastInvokeStatic = null;
+      } else lastInvokeStatic = null;
+    }
+  }
+  return scaled;
+}
+
+// ============================ X.509 + APK v2 signing ============================
+function derLen(len) {
+  if (len < 128) return u8(1).fill(len);
+  const b = [];
+  while (len > 0) { b.unshift(len & 0xff); len >>= 8; }
+  return u8(1 + b.length).map((x, i) => (i === 0 ? 0x80 | b.length : b[i - 1]));
+}
+function der(tag, content) { return concat(u8(1).fill(tag), derLen(content.length), content); }
+const derSeq = (c) => der(0x30, c);
+const derOid = (bytes) => der(0x06, u8(bytes));
+const OID_SHA256_RSA = derOid([0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0b]);
+const OID_CN = derOid([0x55, 0x04, 0x03]);
+const ALG_ID = derSeq(concat(OID_SHA256_RSA, der(0x05, u8(0))));
+
+function derName(cn) {
+  return derSeq(der(0x31, derSeq(concat(OID_CN, der(0x0c, encUtf8(cn))))));
+}
+function derUtc(yymmddhhmmss) { return der(0x17, encUtf8(yymmddhhmmss)); }
+function derInt(v) { return der(0x02, u8(1).fill(v)); }
+
+export function buildSelfSignedCert(spki, signature) {
+  const validity = derSeq(concat(derUtc('200101000000Z'), derUtc('600101000000Z')));
+  const tbs = derSeq(concat(derInt(1), ALG_ID, derName('pavlik-mod'), validity, derName('pavlik-mod'), spki));
+  return { tbs, wrap: (sig) => derSeq(concat(tbs, ALG_ID, der(0x03, concat(u8(1), sig)))) };
+}
+
+export async function signV2(entriesBytes, cdBytes, eocdBytes, sigBlockOffset) {
+  const key = await crypto.subtle.generateKey(
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+    true, ['sign']);
+  const spki = new Uint8Array(await crypto.subtle.exportKey('spki', key.publicKey));
+
+  // content digest
+  const chunkDigests = [];
+  const CHUNK = 0x100000;
+  for (const sec of [entriesBytes, cdBytes, eocdBytes]) {
+    for (let i = 0; i < sec.length; i += CHUNK) {
+      const c = sec.subarray(i, Math.min(i + CHUNK, sec.length));
+      chunkDigests.push(await sha256(concat(u8(1).fill(0xa5), u32le(c.length), c)));
+    }
+  }
+  const digest = await sha256(concat(u8(1).fill(0x5a), u32le(chunkDigests.length), concat(...chunkDigests)));
+
+  const SIG_ALG = 0x0101;
+  const digests = lp(concat(u32le(SIG_ALG), lp(digest)));
+  // build cert (need tbs first to sign it)
+  const { tbs, wrap } = buildSelfSignedCert(spki, null);
+  const tbsSig = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key.privateKey, tbs));
+  const certDer = wrap(tbsSig);
+
+  const certs = lp(certDer);
+  const attrs = u8(0);
+  const signedData = concat(lp(digests), lp(certs), lp(attrs));
+  const signature = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key.privateKey, signedData));
+  const sigs = lp(concat(u32le(SIG_ALG), lp(signature)));
+  const signer = concat(lp(signedData), lp(sigs), lp(spki));
+  const v2Value = lpSeq([signer]);
+  const pair = concat(u64le(4 + v2Value.length), u32le(0x7109871a), v2Value);
+  const blockSize = pair.length + 8 + 16;
+  const block = concat(u64le(blockSize), pair, u64le(blockSize), encUtf8('APK Sig Block 42'));
+  return block;
+}
+
+export async function buildAndSignApk(origBytes, files) {
+  const { blobParts, cdParts, eocd, cdOff } = await buildZip(origBytes, files);
+  const entriesBytes = concat(...blobParts);
+  const cdBytes = concat(...cdParts);
+  // EOCD with cd_off -> sig block start for digesting
+  const eocdMod = new Uint8Array(eocd);
+  new DataView(eocdMod.buffer).setUint32(16, cdOff, true);
+  const block = await signV2(entriesBytes, cdBytes, eocdMod, cdOff);
+  const eocdFinal = new Uint8Array(eocd);
+  new DataView(eocdFinal.buffer).setUint32(16, cdOff + block.length, true);
+  return concat(entriesBytes, block, cdBytes, eocdFinal);
+}
+
+// ============================ orchestrator ============================
+export async function patchApk(apkBytes, opts, log) {
+  log = log || (() => {});
+  const zip = new ZipReader(apkBytes);
+  const files = new Map();
+  const skipSig = (n) => n.startsWith('META-INF/') && /\.(RSA|SF|MF|EC|DSA)$/i.test(n);
+  for (const e of zip.entries) {
+    if (skipSig(e.name) || e.name === 'META-INF/version-control-info.textproto') continue;
+    files.set(e.name, await zip.read(e.name));
+  }
+  log(`Распаковано ${files.size} файлов`);
+
+  const accent = opts.accent ? ACCENTS[opts.accent] : null;
+  const patchOpts = { accent, darkAmoled: opts.darkAmoled, corners: opts.corners };
+
+  // manifest: predictive back (optional)
+  if (opts.predictiveBack) {
+    const m = new Uint8Array(files.get('AndroidManifest.xml'));
+    const n = patchPredictiveBack(m);
+    files.set('AndroidManifest.xml', m);
+    log(`Предиктивный жест «назад»: включён на ${n} экранах`);
+  }
+
+  // resources
+  if (accent || opts.darkAmoled || opts.corners) {
+    const arsc = new Uint8Array(files.get('resources.arsc'));
+    patchArsc(arsc, patchOpts, log);
+    files.set('resources.arsc', arsc);
+    let xmlN = 0;
+    for (const [name, data] of files) {
+      if (!name.startsWith('res/') || !name.endsWith('.xml')) continue;
+      if (data.length < 8 || data[0] !== 0x03 || data[1] !== 0x00) continue;
+      const copy = new Uint8Array(data);
+      const k = patchXmlColors(copy, patchOpts);
+      if (k) { files.set(name, copy); xmlN += k; }
+    }
+    if (xmlN) log(`Разметка: перекрашено ${xmlN} атрибутов цвета`);
+  }
+
+  // dex files
+  const dexNames = [...files.keys()].filter((n) => /^classes\d*\.dex$/.test(n));
+  for (const name of dexNames) {
+    const data = new Uint8Array(files.get(name));
+    let dex;
+    try { dex = new DexFile(data); } catch { continue; }
+    let changed = false;
+    const isAppDex = dex.types.includes('Lru/yandex/rasp/App;');
+
+    if (opts.stripTelemetry) {
+      const n = patchTelemetry(dex);
+      if (n) { log(`${name}: заглушено ${n} методов телеметрии`); changed = true; }
+      const h = patchHosts(dex);
+      if (h) { log(`${name}: убито ${h} хостов метрики/рекламы`); changed = true; }
+    } else if (opts.stripAds) {
+      const h = patchHosts(dex);
+      if (h) { log(`${name}: убито ${h} рекламных хостов`); changed = true; }
+    }
+    if (opts.stripAds) {
+      const n = patchAds(dex);
+      if (n) { log(`${name}: вырезано ${n} точек показа рекламы`); changed = true; }
+    }
+    if (opts.passportFix) {
+      const n = patchPassport(dex);
+      if (n) { log(`${name}: проверка подписи Паспорта обезврежена`); changed = true; }
+    }
+    if (accent || opts.darkAmoled) {
+      // color consts: app dex (with accent), main + passport dex (darks only)
+      const inScope = isAppDex || name === 'classes.dex' || dex.types.includes('Lcom/yandex/passport/internal/entities/SignatureInfo;');
+      if (inScope) {
+        const n = patchDexColors(dex, { accent: isAppDex ? accent : null, darkAmoled: opts.darkAmoled });
+        if (n) { log(`${name}: перекрашено ${n} цветовых констант в коде`); changed = true; }
+      }
+    }
+    if (opts.corners) {
+      const n = patchCorners(dex);
+      if (n) { log(`${name}: увеличены скругления в ${n} местах`); changed = true; }
+    }
+    if (changed) {
+      await dex.fixChecksums();
+      files.set(name, data);
+    }
+  }
+
+  log('Собираю и подписываю APK…');
+  const out = await buildAndSignApk(apkBytes, files);
+  log(`Готово: ${(out.length / 1024 / 1024).toFixed(1)} МБ`);
+  return out;
+}
+
+
+// ---------------- UI wiring ----------------
+const $ = (id) => document.getElementById(id);
+let apkBytes = null;
+let apkName = 'elektrichki';
+
+const dz = $('dropzone');
+const fileInput = $('file-input');
+
+dz.addEventListener('click', () => fileInput.click());
+dz.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') fileInput.click(); });
+dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+dz.addEventListener('drop', (e) => {
+  e.preventDefault(); dz.classList.remove('dragover');
+  if (e.dataTransfer.files.length) pickFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', () => { if (fileInput.files.length) pickFile(fileInput.files[0]); });
+
+async function pickFile(f) {
+  if (!f.name.endsWith('.apk')) { logLine('Это не APK-файл', 'err'); return; }
+  apkBytes = new Uint8Array(await f.arrayBuffer());
+  apkName = f.name.replace(/\.apk$/i, '');
+  $('dz-file').textContent = `${f.name} · ${(f.size / 1024 / 1024).toFixed(1)} МБ`;
+  dz.classList.add('has-file');
+  const btn = $('process');
+  btn.disabled = false;
+  btn.textContent = '✨ Применить патчи';
+}
+
+// toggle cards visual state
+document.querySelectorAll('.card').forEach((card) => {
+  const input = card.querySelector('input[type="checkbox"]');
+  input.addEventListener('change', () => card.classList.toggle('on', input.checked));
+});
+
+// accent swatches
+let accent = 'purple';
+$('swatches').addEventListener('click', (e) => {
+  const sw = e.target.closest('.swatch');
+  if (!sw) return;
+  document.querySelectorAll('.swatch').forEach((s) => s.classList.remove('sel'));
+  sw.classList.add('sel');
+  accent = sw.dataset.accent;
+});
+
+function logLine(msg, cls) {
+  const log = $('log');
+  log.classList.add('show');
+  const div = document.createElement('div');
+  div.className = cls || '';
+  div.textContent = msg;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+}
+
+$('process').addEventListener('click', async () => {
+  if (!apkBytes) return;
+  const btn = $('process');
+  btn.disabled = true;
+  btn.textContent = '⏳ Колдую…';
+  $('download').classList.remove('show');
+  $('log').innerHTML = '';
+  log.classList.add('show');
+  const opts = {
+    accent: $('opt-accent').checked ? accent : null,
+    darkAmoled: $('opt-dark').checked,
+    corners: $('opt-corners').checked,
+    stripTelemetry: $('opt-telemetry').checked,
+    stripAds: $('opt-ads').checked,
+    passportFix: $('opt-passport').checked,
+    predictiveBack: $('opt-back').checked,
+  };
+  try {
+    // let the UI paint before the heavy work
+    await new Promise((r) => setTimeout(r, 50));
+    const out = await patchApk(apkBytes, opts, (m) => logLine(m));
+    const blob = new Blob([out], { type: 'application/vnd.android.package-archive' });
+    const url = URL.createObjectURL(blob);
+    const dl = $('download');
+    dl.href = url;
+    dl.download = `${apkName}_modded.apk`;
+    dl.classList.add('show');
+    logLine('APK готов к скачиванию ✔', 'ok');
+    btn.textContent = '🔁 Собрать ещё раз';
+  } catch (err) {
+    console.error(err);
+    logLine('Ошибка: ' + err.message, 'err');
+    btn.textContent = 'Попробовать ещё раз';
+  }
+  btn.disabled = false;
+});
+</script>
+</body>
+</html>
