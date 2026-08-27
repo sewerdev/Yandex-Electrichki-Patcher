@@ -1,4 +1,4 @@
-# Яндекс Электрички · Патчер 🚆
+# [Яндекс Электрички · Патчер 🚆](https://sewerdev.github.io/Yandex-Electrichki-Patcher/)
 
 <p align="center">
   <img src="https://github.com/user-attachments/assets/b79f2a51-c929-48f1-8647-e5580444de67" alt="image" width="100%">
